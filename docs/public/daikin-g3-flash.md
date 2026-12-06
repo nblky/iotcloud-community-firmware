@@ -10,8 +10,8 @@
 
 | 当前状态 | 方法 | 所需工具 |
 | --- | --- | --- |
-| 原厂固件能启动、联网 | [原厂免拆安装 ESP32](#原厂免拆安装-esp32) | 蓝牙 Linux / Mac、Docker、仅本设备的 DNS 配置 |
-| ESP32 无法联网，或需要完整备份、恢复 | [串口安装 ESP32](#串口安装-esp32) | 3.3V USB-TTL、稳定 3.3V 电源、Python |
+| 原厂固件能启动、联网，且原厂 ESP32 支持 HTTPS 下载根证书（如 `V01.02.00`） | [原厂免拆安装 ESP32](#原厂免拆安装-esp32) | 蓝牙 Linux / Mac、Docker、仅本设备的 DNS 配置 |
+| 原厂 ESP32 版本过旧不支持免拆、无法联网，或需要完整备份与恢复 | [串口安装 ESP32](#串口安装-esp32) | 3.3V USB-TTL、稳定 3.3V 电源、Python |
 | 社区 ESP32 已联网，原厂或社区屏幕能通信 | [WebUI 安装屏幕 MCU](#webui-安装屏幕-mcu) | Windows / Linux / macOS 浏览器 |
 | 屏幕 MCU 无法通信，需要有线恢复 | [J-Link 安装屏幕 MCU](#j-link-安装屏幕-mcu) | 支持 STAR-MC1 的 J-Link、Synwit 插件、稳定 3.3V 电源 |
 
@@ -143,6 +143,10 @@ openssl x509 -in ./lab/ca.pem -noout -text | grep -A1 'Basic Constraints'
 ```
 
 输出必须包含 `CA:TRUE`。如果缺少该字段，当前迁移包的证书生成器较旧，设备会在 8883 握手时报告 `tlsv1 alert unknown ca`。不需要重新配 Wi-Fi；按[迁移工具证书修复说明](https://github.com/phicomm-io/iotcloud-community-firmware/tree/main/tools/daikin_g3_migrate#tls-certificate-check--tls-%E8%AF%81%E4%B9%A6%E6%A3%80%E6%9F%A5)替换 `lab` 中的证书并重启容器。少量首轮重试可以忽略，必须等日志出现 `New client connected ... as SENSOR:<STA_MAC>` 后再继续。
+
+并非所有 G3 都支持原厂免拆迁移。免拆流程依赖原厂 ESP32 在 MQTT TLS 校验失败时调用 HTTPS `POST /gateway/getCaCertificateInfo` 下载临时根证书（已验证于 `V01.02.00` / 编译时间 `Oct 22 2024`）。更早期的原厂 ESP32 构建（已确认于 `Sep 15 2023`）不包含 `update_rootca_cert_task` 与 `/gateway/getCaCertificateInfo` 接口，仅信任内置 DigiCert 根证书。
+
+若 `ca.pem` 已包含 `CA:TRUE`，且 HTTPS 日志（`docker compose -f ./lab/compose.json logs https`）显示 `/jwt/getToken` 已返回 `200`，但设备始终不请求 `/gateway/getCaCertificateInfo` 或 `/mqtt/root-ca.pem`，而 MQTT 持续出现 `tlsv1 alert unknown ca`（UART0 日志输出 `mbedtls_ssl_handshake returned -0x2700` 后直接断开），则说明当前原厂 ESP32 不支持动态下载根证书，无法免拆迁移，需改用[串口安装 ESP32](#串口安装-esp32)从 `0x0` 写入 `daikin_BRY88BBA15G.all.bin`。刷入社区 ESP32 后，仍可通过 [WebUI 安装屏幕 MCU](#webui-安装屏幕-mcu)升级屏幕，无需 J-Link。
 
 
 ### 2. 配置本设备 DNS 与蓝牙配网

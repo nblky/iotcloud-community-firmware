@@ -1,10 +1,10 @@
 # Daikin G3 wireless migration / 大金 G3 免拆迁移
 
-仅用于带屏幕的 **BRY88BBA15G / SENSOR3_ESP32**。先免拆更新 ESP32，保留原厂屏幕；随后可在设备网页直接安装社区屏幕 MCU。
+仅用于带屏幕的 **BRY88BBA15G / SENSOR3_ESP32**。先免拆更新 ESP32，保留原厂屏幕；随后可在设备网页直接安装社区屏幕 MCU。免拆迁移还要求原厂 ESP32 包含动态下载 MQTT 根证书的功能（已验证于 `V01.02.00` / `Oct 22 2024`）；更早期原厂固件（已确认于 `Sep 15 2023`）需先拆机通过串口刷入社区 ESP32。
 
 请从[下载页](https://phicomm-io.github.io/#daikin-g3-downloads)获取当前 RC6 的完整 `daikin_G3_migration.tar.gz` 与配套 G3 固件，或使用更新的兼容版本。不要混用不同发布的脚本、ESP32 和屏幕 MCU。校验同一发布的 `SHA256SUMS`。
 
-For **BRY88BBA15G / SENSOR3_ESP32**. Migrate ESP32 first, preserving the stock screen. The device WebUI can then install the community screen MCU directly. Use the complete current RC6 migration bundle and matching G3 firmware from the [download page](https://phicomm-io.github.io/#daikin-g3-downloads), or a newer compatible release. Verify its `SHA256SUMS` and use tools and images from the same release.
+For **BRY88BBA15G / SENSOR3_ESP32**. Migrate ESP32 first, preserving the stock screen. The device WebUI can then install the community screen MCU directly. Wireless migration also requires a stock ESP32 build with dynamic MQTT CA download support (verified on `V01.02.00` / `Oct 22 2024`); earlier stock builds (confirmed on `Sep 15 2023`) require disassembling the detector and flashing ESP32 over serial first. Use the complete current RC6 migration bundle and matching G3 firmware from the [download page](https://phicomm-io.github.io/#daikin-g3-downloads), or a newer compatible release. Verify its `SHA256SUMS` and use tools and images from the same release.
 
 The detector must boot and connect to Wi-Fi. Prepare Python 3, OpenSSL, Docker Compose, per-device DNS control, and a Bluetooth-equipped Linux host or Mac. Linux uses BlueZ and `python3-dbus`; macOS also needs Xcode Command Line Tools. The temporary services emulate the factory gateway, MQTT and HTTPS endpoints on your LAN.
 
@@ -69,6 +69,10 @@ docker compose -f ./lab/compose.json up -d
 `OpenSSL Error ... tlsv1 alert unknown ca` means the detector rejected the MQTT server certificate. A few such messages can occur during the first retry; continue only if the log later shows `New client connected ... as SENSOR:<STA_MAC>`. Repeated errors without that line indicate the certificate must be repaired.
 
 `OpenSSL Error ... tlsv1 alert unknown ca` 表示设备拒绝了 MQTT 服务端证书。首次重试时可能出现少量这类日志；只有随后出现 `New client connected ... as SENSOR:<STA_MAC>` 才能继续。没有该行而持续报错时，需要按上面步骤修复证书。
+
+If `ca.pem` already includes `CA:TRUE` and HTTPS logs show `/jwt/getToken` succeeding (`200`) with no requests to `/gateway/getCaCertificateInfo` or `/mqtt/root-ca.pem` while MQTT repeats `tlsv1 alert unknown ca` (`mbedtls -0x2700` on UART0), the detector's stock ESP32 firmware lacks dynamic CA download and trusts only its hardcoded DigiCert root CA. Flash `daikin_BRY88BBA15G.all.bin` at `0x0` over UART0 serial instead; the screen MCU can still be installed afterward via WebUI.
+
+如果 `ca.pem` 已包含 `CA:TRUE`，且 HTTPS 日志显示 `/jwt/getToken` 返回 `200`，但始终没有 `/gateway/getCaCertificateInfo` 或 `/mqtt/root-ca.pem` 请求而 MQTT 持续报错 `tlsv1 alert unknown ca`（UART0 日志为 `mbedtls -0x2700`），说明该机原厂 ESP32 不支持动态下载根证书（仅信任内置 DigiCert CA）。请改用串口从 `0x0` 刷入 `daikin_BRY88BBA15G.all.bin`，完成后仍可通过 WebUI 安装屏幕 MCU。
 
 ## 2. Provision the factory firmware
 

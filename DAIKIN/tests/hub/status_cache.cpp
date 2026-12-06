@@ -75,6 +75,8 @@ static int mqttLastEvent = 1, mqttErrorType = 0, mqttSocketError = 0;
 static bool mqttConnected = true;
 #ifdef IOTCLOUD_BRY88_SCREEN
 static bool mqttCommandReady = true;
+static bool g3WifiTrialActive() { return false; }
+static const char *g3WifiTrialStatus = "idle";
 static void screenStatus(JsonObject out);
 static int screenTvocWarmup(uint32_t);
 static void screenPowerStatus(JsonObject,bool=false) {}

@@ -10,8 +10,8 @@ For the **BRY88BBA15G / SENSOR3_ESP32** with a display. G3 has separate ESP32 ne
 
 | Current state | Method | Tools |
 | --- | --- | --- |
-| Stock firmware boots and connects to Wi-Fi | [Wireless ESP32 installation](#wireless-esp32-installation) | Bluetooth Linux host / Mac, Docker, per-device DNS |
-| ESP32 cannot connect, or needs a full backup or recovery | [Serial ESP32 installation](#serial-esp32-installation) | 3.3V USB-TTL, stable 3.3V supply, Python |
+| Stock firmware boots, connects to Wi-Fi, and stock ESP32 supports HTTPS CA download (e.g. `V01.02.00`) | [Wireless ESP32 installation](#wireless-esp32-installation) | Bluetooth Linux host / Mac, Docker, per-device DNS |
+| Stock ESP32 build is too old for wireless migration, cannot connect, or needs a full backup or recovery | [Serial ESP32 installation](#serial-esp32-installation) | 3.3V USB-TTL, stable 3.3V supply, Python |
 | Community ESP32 is online and the stock or community screen responds | [Screen MCU installation through WebUI](#screen-mcu-installation-through-webui) | Windows / Linux / macOS browser |
 | Screen MCU does not communicate and needs wired recovery | [Screen MCU installation with J-Link](#screen-mcu-installation-with-j-link) | STAR-MC1-compatible J-Link, Synwit plugin, stable 3.3V supply |
 
@@ -143,6 +143,10 @@ openssl x509 -in ./lab/ca.pem -noout -text | grep -A1 'Basic Constraints'
 ```
 
 The output must contain `CA:TRUE`. If it is missing, the migration archive has the older certificate generator and the detector may report `tlsv1 alert unknown ca` during the port 8883 handshake. Do not reprovision Wi-Fi; follow the [migration tool certificate repair instructions](https://github.com/phicomm-io/iotcloud-community-firmware/tree/main/tools/daikin_g3_migrate#tls-certificate-check--tls-%E8%AF%81%E4%B9%A6%E6%A3%80%E6%9F%A5), replace the certificates in `lab`, and restart the containers. A few first-retry messages are expected; continue only after the log shows `New client connected ... as SENSOR:<STA_MAC>`.
+
+Not all G3 units support wireless migration. The workflow relies on stock ESP32 downloading the temporary broker root CA via HTTPS `POST /gateway/getCaCertificateInfo` when MQTT TLS verification fails (verified on stock `V01.02.00`, compiled `Oct 22 2024`). Earlier stock ESP32 builds (confirmed on `Sep 15 2023`) omit `update_rootca_cert_task` and `/gateway/getCaCertificateInfo`, trusting only their hardcoded DigiCert root CA.
+
+If `ca.pem` already contains `CA:TRUE` and HTTPS logs (`docker compose -f ./lab/compose.json logs https`) show `/jwt/getToken` returning `200`, yet `/gateway/getCaCertificateInfo` and `/mqtt/root-ca.pem` are never requested while MQTT repeats `tlsv1 alert unknown ca` (UART0 logs `mbedtls_ssl_handshake returned -0x2700` without triggering a CA update), that stock ESP32 build cannot complete wireless migration. Switch to [Serial ESP32 installation](#serial-esp32-installation) to flash `daikin_BRY88BBA15G.all.bin` at `0x0`. Once community ESP32 is running, the screen MCU can still be installed through [Screen MCU installation through WebUI](#screen-mcu-installation-through-webui) without J-Link.
 
 
 ### 2. Configure device DNS and Bluetooth
