@@ -77,6 +77,7 @@ static bool mqttConnected = true;
 static bool mqttCommandReady = true;
 static bool g3WifiTrialActive() { return false; }
 static const char *g3WifiTrialStatus = "idle";
+static unsigned g3WifiTrialId = 0;
 static void screenStatus(JsonObject out);
 static int screenTvocWarmup(uint32_t);
 static void screenPowerStatus(JsonObject,bool=false) {}
