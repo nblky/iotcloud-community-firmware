@@ -1,5 +1,6 @@
 """Exercise the SCons frontend packer without PlatformIO or generated DUT files."""
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -77,11 +78,18 @@ class FrontendPrepareTest(unittest.TestCase):
         self.assertFalse((out / 'hub_web.h').exists())
 
     def test_g3_uses_its_own_screen_export(self):
+        handoff_path = Path('BRY88BBA15G/wifi-handoff.js')
+        handoff = (SCRIPT.parents[1] / handoff_path).read_bytes()
+        (self.root / handoff_path.parent).mkdir()
+        (self.root / handoff_path).write_bytes(handoff)
         out = self.run_build('g3')
         page = gzip.decompress(self.root_bytes(out))
         self.assertIn(b'BRY88BBA15G screen editor fixture', page)
         self.assertNotIn(b'Original standalone device', page)
-        self.assertEqual(json.loads((out/'frontend.json').read_text())['product'], 'BRY88BBA15G')
+        self.assertIn(b'<script>' + handoff + b'</script></body>', page)
+        metadata = json.loads((out / 'frontend.json').read_text())
+        self.assertEqual(metadata['product'], 'BRY88BBA15G')
+        self.assertEqual(metadata['wifi_handoff_sha256'], hashlib.sha256(handoff).hexdigest())
 
     def test_full_local_page_keeps_inline_renderer_and_gzip(self):
         source = self.root / 'source'
